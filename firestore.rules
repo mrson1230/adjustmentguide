@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidDateLabel(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function isValidTimeLabel(t) {
+      return t is string && t.size() == 5 && t.matches('^[0-9]{2}:[0-9]{2}$');
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'checkedIds',
+          'timelineCcrs',
+          'timelineNsf',
+          'fontScale',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'checkedIds',
+          'timelineCcrs',
+          'timelineNsf',
+          'wizardBusiness',
+          'wizardDelinquency',
+          'wizardDebtType',
+          'fontScale',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.checkedIds is list && data.checkedIds.size() <= 20
+        && (data.checkedIds.size() == 0 || (data.checkedIds[0] is string && data.checkedIds[0].size() <= 40))
+        && data.timelineCcrs is map && data.timelineCcrs.keys().size() <= 10
+        && data.timelineNsf is map && data.timelineNsf.keys().size() <= 10
+        && (!('wizardBusiness' in data) || (data.wizardBusiness is string && data.wizardBusiness in ['', 'individual', 'eligible_biz', 'other_biz']))
+        && (!('wizardDelinquency' in data) || (data.wizardDelinquency is string && data.wizardDelinquency in ['', 'd30', 'd89', 'd90']))
+        && (!('wizardDebtType' in data) || (data.wizardDebtType is string && data.wizardDebtType in ['', 'affiliated', 'non_affiliated']))
+        && data.fontScale is string && data.fontScale in ['normal', 'large']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDebt(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'creditor',
+          'debtType',
+          'principalMan',
+          'annualRate',
+          'overdueDays',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'creditor',
+          'debtType',
+          'principalMan',
+          'annualRate',
+          'overdueDays',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.creditor is string && data.creditor.size() >= 1 && data.creditor.size() <= 60
+        && data.debtType is string && data.debtType in ['credit', 'business', 'collateral', 'non_affiliated']
+        && data.principalMan is number && data.principalMan >= 0 && data.principalMan <= 150000
+        && data.annualRate is number && data.annualRate >= 0 && data.annualRate <= 30
+        && data.overdueDays is number && data.overdueDays >= 0 && data.overdueDays <= 9999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactLog(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'time', 'org', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'time', 'org', 'content', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isValidDateLabel(data.date)
+        && isValidTimeLabel(data.time)
+        && data.org is string && data.org.size() >= 1 && data.org.size() <= 80
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSharedReview(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'visibility',
+          'category',
+          'authorLabel',
+          'title',
+          'content',
+          'tip',
+          'dateLabel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'visibility',
+          'category',
+          'authorLabel',
+          'title',
+          'content',
+          'tip',
+          'dateLabel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.visibility is string && data.visibility == 'public'
+        && data.category is string && data.category in ['contact', 'duration', 'rejection', 'prep']
+        && data.authorLabel is string && data.authorLabel.size() >= 1 && data.authorLabel.size() <= 30
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 800
+        && data.tip is string && data.tip.size() <= 200
+        && isValidDateLabel(data.dateLabel)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Private User Data ----
+    match /users/{userId}/state/workspace {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidWorkspace(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidWorkspace(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'checkedIds',
+          'timelineCcrs',
+          'timelineNsf',
+          'wizardBusiness',
+          'wizardDelinquency',
+          'wizardDebtType',
+          'fontScale',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    match /users/{userId}/debts/{debtId} {
+      allow get: if isValidId(userId) && isValidId(debtId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(userId) && isValidId(debtId) && isOwner(userId)
+        && isValidDebt(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isValidId(debtId) && isOwner(userId)
+        && isValidDebt(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'creditor',
+          'debtType',
+          'principalMan',
+          'annualRate',
+          'overdueDays',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isValidId(debtId) && isOwner(userId);
+    }
+
+    match /users/{userId}/contactLogs/{logId} {
+      allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(userId) && isValidId(logId) && isOwner(userId)
+        && isValidContactLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(userId) && isValidId(logId) && isOwner(userId);
+    }
+
+    // ---- Public Shared Reviews (No PII) ----
+    match /sharedReviews/{reviewId} {
+      allow get: if isValidId(reviewId) && resource.data.visibility == 'public';
+      allow list: if resource.data.visibility == 'public';
+      allow create: if isVerified() && isValidId(reviewId)
+        && isValidSharedReview(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(reviewId)
+        && isValidSharedReview(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().visibility == existing().visibility
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category',
+          'authorLabel',
+          'title',
+          'content',
+          'tip',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(reviewId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

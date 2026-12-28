@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private per-user synced guide preferences, wizard state, checklist IDs, and timeline step completions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "checkedIds": {
+          "type": "array",
+          "description": "List of completed checklist item IDs (bounded max 20)."
+        },
+        "timelineCcrs": {
+          "type": "object",
+          "description": "Map of completed step numbers for CCRS."
+        },
+        "timelineNsf": {
+          "type": "object",
+          "description": "Map of completed step numbers for New Start Fund."
+        },
+        "wizardBusiness": {
+          "type": "string",
+          "enum": ["", "individual", "eligible_biz", "other_biz"],
+          "maxLength": 32
+        },
+        "wizardDelinquency": {
+          "type": "string",
+          "enum": ["", "d30", "d89", "d90"],
+          "maxLength": 16
+        },
+        "wizardDebtType": {
+          "type": "string",
+          "enum": ["", "affiliated", "non_affiliated"],
+          "maxLength": 32
+        },
+        "fontScale": {
+          "type": "string",
+          "enum": ["normal", "large"],
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was last updated."
+        }
+      },
+      "required": ["ownerId", "checkedIds", "timelineCcrs", "timelineNsf", "fontScale", "updatedAt"]
+    },
+    "UserDebt": {
+      "title": "UserDebt",
+      "description": "Private per-user creditor debt item used in calculator sync and consultation summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creditor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "debtType": {
+          "type": "string",
+          "enum": ["credit", "business", "collateral", "non_affiliated"],
+          "maxLength": 24
+        },
+        "principalMan": {
+          "type": "number",
+          "description": "Principal amount in units of 10,000 KRW (0 to 150000)."
+        },
+        "annualRate": {
+          "type": "number",
+          "description": "Annual interest rate percentage (0 to 30)."
+        },
+        "overdueDays": {
+          "type": "number",
+          "description": "Overdue duration in days (0 to 9999)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "creditor",
+        "debtType",
+        "principalMan",
+        "annualRate",
+        "overdueDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserContactLog": {
+      "title": "UserContactLog",
+      "description": "Private per-user call/SMS contact log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "org": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "time", "org", "content", "createdAt"]
+    },
+    "SharedReview": {
+      "title": "SharedReview",
+      "description": "Public anonymous experience review or tip shared across users. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "maxLength": 16
+        },
+        "category": {
+          "type": "string",
+          "enum": ["contact", "duration", "rejection", "prep"],
+          "maxLength": 20
+        },
+        "authorLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "tip": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "visibility",
+        "category",
+        "authorLabel",
+        "title",
+        "content",
+        "tip",
+        "dateLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/state/workspace": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Single private workspace document per authenticated user."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/UserDebt" },
+      "description": "Private creditor debt list subcollection per authenticated user."
+    },
+    "/users/{userId}/contactLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UserContactLog" },
+      "description": "Private call and SMS contact logs per authenticated user."
+    },
+    "/sharedReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/SharedReview" },
+      "description": "Public anonymous experience reviews and tips (no PII)."
+    }
+  }
+}

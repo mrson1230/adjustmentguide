@@ -1,0 +1,6 @@
+{
+  "name": "채무조정 한눈에 가이드",
+  "description": "신용회복위원회와 새출발기금의 대상, 비교, 진행 절차, 연락 대응 및 체크리스트를 한곳에서 확인하는 공식 정보 기반 가이드입니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
