@@ -148,11 +148,18 @@ async function main() {
   const meta = readMetaFromIndexHtml();
 
   console.log('[3/4] 단일 실행 HTML 파일 생성 중...');
+  const faviconPath = path.join(ROOT_DIR, 'public', 'favicon.svg');
+  const faviconLink = fs.existsSync(faviconPath)
+    ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${fs
+        .readFileSync(faviconPath)
+        .toString('base64')}" />`
+    : '';
   const standaloneHtml = `<!doctype html>
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    ${faviconLink}
     <title>${meta.title}</title>
     <meta name="description" content="${meta.description}" />
     <meta property="og:title" content="${meta.title}" />
